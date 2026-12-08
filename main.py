@@ -1,7 +1,8 @@
-"""Emit the Funniest CAPTCHA One-Liner competition entry deterministically.
+"""Entry runner for the make.fun Funniest CAPTCHA One-Liner competition.
 
-Reads line.txt next to this module and writes an identical entry.txt file
-into MAKEFUN_OUTPUT_DIR (defaulting to /output) with 0644 permissions.
+Reads the competition line stored alongside this script in ``line.txt`` and
+writes its exact bytes to ``entry.txt`` inside ``MAKEFUN_OUTPUT_DIR`` (or
+``/output`` when unset), producing deterministic, world-readable output.
 """
 
 import os
@@ -10,22 +11,24 @@ from pathlib import Path
 
 def resolve_output_dir() -> Path:
     """Return the configured output directory, defaulting to /output."""
-    # Treat an empty MAKEFUN_OUTPUT_DIR the same as unset.
+    # Fall back to /output both when unset and when set to an empty string.
     return Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output")
 
 
 def main() -> None:
-    """Read line.txt alongside this script and write it verbatim to entry.txt."""
-    # Resolve relative to __file__ because evaluators may invoke from another cwd.
+    """Copy line.txt verbatim into the output directory as entry.txt."""
+    # Anchor to __file__ rather than cwd so evaluators can invoke from any directory.
     line_path = Path(__file__).resolve().parent / "line.txt"
+    # Read and write raw bytes verbatim to avoid newline translation across platforms.
+    line_bytes = line_path.read_bytes()
+
     output_dir = resolve_output_dir()
     output_dir.mkdir(parents=True, exist_ok=True)
 
     entry_path = output_dir / "entry.txt"
-    # Copy exact bytes so output is deterministic and encoding/newlines stay intact.
-    entry_path.write_bytes(line_path.read_bytes())
-    # Explicitly set 0644 so the file stays world-readable regardless of process umask.
-    entry_path.chmod(0o644)
+    entry_path.write_bytes(line_bytes)
+    # Force 0o644 regardless of process umask so evaluators can always read entry.txt.
+    os.chmod(entry_path, 0o644)
 
 
 if __name__ == "__main__":
